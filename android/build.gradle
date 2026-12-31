@@ -1,0 +1,64 @@
+apply plugin: 'com.android.application'
+
+def nativeDir = file("$buildDir/generated/jniLibs")
+def architectures = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']
+
+android {
+    compileSdkVersion 30
+    buildToolsVersion '30.0.2'
+    defaultConfig {
+        applicationId 'com.mygdx.game'
+        minSdkVersion 16
+        targetSdkVersion 30
+        versionCode 1
+        versionName '1.0'
+    }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+            jniLibs.srcDirs = [nativeDir]
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+configurations { natives }
+
+dependencies {
+    implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx-backend-android:$gdxVersion"
+    architectures.each { abi ->
+        natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-$abi"
+    }
+}
+
+// Extrae los binarios por arquitectura antes de empaquetar el APK.
+task copyAndroidNatives(type: Sync) {
+    into nativeDir
+    inputs.files configurations.natives
+    architectures.each { abi ->
+        from({
+            configurations.natives.files.findAll { it.name.endsWith("natives-${abi}.jar") }
+                .collect { zipTree(it) }
+        }) {
+            include '*.so'
+            into abi
+        }
+    }
+}
+preBuild.dependsOn copyAndroidNatives
+
+task run(type: Exec, dependsOn: 'installDebug') {
+    doFirst {
+        commandLine android.adbExecutable, 'shell', 'am', 'start', '-n',
+            'com.mygdx.game/com.mygdx.game.AndroidLauncher'
+    }
+}
