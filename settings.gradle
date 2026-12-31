@@ -1,0 +1,2 @@
+rootProject.name = 'LastSpaceWar'
+include 'core', 'android', 'desktop'
